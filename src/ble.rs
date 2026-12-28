@@ -67,8 +67,18 @@ impl Fan {
         let device = adapter.device(address).context("get device handle")?;
 
         if !device.is_connected().await.unwrap_or(false) {
-            Self::scan_for(&adapter, address).await?;
-            Self::connect_with_retry(&device).await?;
+            // BlueZ may already have the fan cached from a previous scan, in
+            // which case a direct connect skips the slow advertisement wait.
+            match device.connect().await {
+                Ok(()) => {}
+                Err(_err) => {
+                    // Any transient connect error: BlueZ may not have the fan
+                    // cached yet. Scan for it, then retry the connect a few
+                    // times before giving up.
+                    Self::scan_for(&adapter, address).await?;
+                    Self::connect_with_retry(&device).await?;
+                }
+            }
         }
         // Give GATT service discovery a moment to complete after connecting.
         sleep(Duration::from_millis(500)).await;
