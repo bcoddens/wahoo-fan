@@ -35,7 +35,7 @@ impl Fan {
     }
 
     /// Releases the BLE connection so other devices can connect to the fan.
-    pub async fn disconnect(self) -> Result<()> {
+    pub async fn disconnect(&mut self) -> Result<()> {
         self.inner.disconnect().await
     }
 

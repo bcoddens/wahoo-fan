@@ -283,10 +283,9 @@ impl Fan {
 
     /// Stops the notification subscription and drops the BLE link so the fan
     /// is free for other centrals (it only accepts one connection at a time).
-    pub async fn disconnect(self) -> Result<()> {
+    pub async fn disconnect(&mut self) -> Result<()> {
         // Aborting the task drops the notify stream, which ends the subscription.
         self.notify_task.abort();
-        let _ = self.notify_task.await;
         if self.device.is_connected().await.unwrap_or(false) {
             self.device
                 .disconnect()
