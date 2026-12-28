@@ -30,6 +30,7 @@ pub async fn run_daemon(address: String) -> Result<()> {
     }
 
     let _ = fan.disconnect().await;
+    let _ = std::fs::remove_file(SOCKET_PATH);
     eprintln!("daemon: disconnected");
     Ok(())
 }
