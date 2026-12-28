@@ -1,5 +1,5 @@
 use anyhow::Result;
-use clap::{Parser, Subcommand};
+use clap::{Parser, ValueEnum};
 use dotenvy::dotenv;
 use wahoo_fan::fan::Fan;
 
@@ -10,11 +10,15 @@ struct Cli {
     /// set in a local .env file (see .env.example).
     #[arg(long)]
     address: Option<String>,
-    #[command(subcommand)]
-    command: Command,
+    /// One or more commands to run in a single Bluetooth connection.
+    /// Running multiple commands in one invocation connects once, so only the
+    /// first command pays the ~10s GATT discovery cost.
+    #[arg(value_name = "COMMAND", value_enum)]
+    commands: Vec<Command>,
 }
 
-#[derive(Subcommand)]
+#[derive(Clone, Copy, Debug, ValueEnum)]
+#[value(rename_all = "kebab-case")]
 enum Command {
     /// Power the fan on
     On,
@@ -39,14 +43,21 @@ async fn main() -> Result<()> {
             )
         })?;
     let mut fan = Fan::connect(&address).await?;
-    let result = match cli.command {
-        Command::On => fan.power_on().await,
-        Command::Off => fan.power_off().await,
-        Command::SpeedUp => fan.speed_up().await,
-        Command::SpeedDown => fan.speed_down().await,
-    };
-    // Always release the link, even if the command failed; report the
-    // command's error first since it's the more useful one.
+    // Run every command on the same connection; keep the first error.
+    let mut result = Ok(());
+    for cmd in &cli.commands {
+        let r = match cmd {
+            Command::On => fan.power_on().await,
+            Command::Off => fan.power_off().await,
+            Command::SpeedUp => fan.speed_up().await,
+            Command::SpeedDown => fan.speed_down().await,
+        };
+        if r.is_err() && result.is_ok() {
+            result = Err(r.unwrap_err());
+        }
+    }
+    // Always release the link, even if a command failed; report the command's
+    // error first since it's the more useful one.
     let disconnected = fan.disconnect().await;
     result?;
     disconnected

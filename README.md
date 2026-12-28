@@ -3,11 +3,14 @@
 CLI tool to control a Wahoo (Headwind) smart fan over Bluetooth Low Energy.
 
 Turn the fan on/off and step the speed up/down in 25% increments. `on` starts
-a stopped fan at 25%. Each command scans for the fan, connects, and
-disconnects afterwards so the fan stays free for other devices. The GATT
-command layout was reverse-engineered from the Wahoo Headwind fan; credit goes
-to [octopusx/bluewind](https://github.com/octopusx/bluewind) for the original
-protocol documentation.
+a stopped fan at 25%. Each invocation connects to the fan, runs one or more
+commands on that single connection, then disconnects so the fan stays free for
+other devices. Pass multiple commands to run them faster — only the first pays
+the ~10s GATT discovery cost.
+
+The GATT command layout was reverse-engineered from the Wahoo Headwind fan;
+credit goes to [octopusx/bluewind](https://github.com/octopusx/bluewind) for
+the original protocol documentation.
 
 ## Prerequisites
 
@@ -34,7 +37,7 @@ cp .env.example .env
 # edit .env, set WAHOO_FAN_ADDRESS=AA:BB:CC:DD:EE:FF
 ```
 
-Then run:
+Then run one or more commands:
 
 ```sh
 cargo run --release -- on
@@ -43,10 +46,17 @@ cargo run --release -- speed-up
 cargo run --release -- speed-down
 ```
 
+Pass several commands to run them on a single connection — only the first one
+pays the ~10s Bluetooth GATT discovery cost:
+
+```sh
+cargo run --release -- on speed-up speed-up speed-down off
+```
+
 You can also override the address on the command line:
 
 ```sh
-cargo run --release -- --address AA:BB:CC:DD:EE:FF on
+cargo run --release -- --address AA:BB:CC:DD:EE:FF on speed-up
 ```
 
 ## License

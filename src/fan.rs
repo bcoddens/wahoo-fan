@@ -1,7 +1,5 @@
 use crate::ble::{self, Fan as BleFan};
 use anyhow::{Result, anyhow};
-use std::time::Duration;
-use tokio::time::sleep;
 
 const SPEED_STEP: u8 = 25;
 
@@ -57,7 +55,6 @@ impl Fan {
         // CMD_ON only selects manual mode; the fan stays still at speed 0
         // (status `fd 01 00 04`), so also start it at the lowest step.
         self.inner.write(ble::CHAR_MAIN, &ble::CMD_ON).await?;
-        sleep(Duration::from_millis(500)).await;
         if self.resolved_speed().await? > 0 {
             return Ok(());
         }

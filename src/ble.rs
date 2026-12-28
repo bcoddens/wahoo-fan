@@ -80,15 +80,13 @@ impl Fan {
                 }
             }
         }
-        // Give GATT service discovery a moment to complete after connecting.
-        sleep(Duration::from_millis(500)).await;
 
         let characteristic = Self::find_characteristic(&device, CHAR_MAIN).await?;
 
-        let initial = characteristic.read().await.context("read initial status")?;
-        let (tx, rx) = watch::channel(initial);
-        // Subscribe here rather than inside the task so a failure surfaces to
-        // the caller: without the subscription the fan ignores writes.
+        // Subscribe to status notifications first: the fan ignores writes
+        // without an active CCCD subscription. We skip the separate blocking
+        // read and instead wait briefly for the first status notification.
+        let (tx, mut rx) = watch::channel(Vec::new());
         let stream = characteristic
             .notify()
             .await
@@ -103,8 +101,11 @@ impl Fan {
                 }
             }
         });
-        // Let the notify subscription (StartNotify/CCCD write) land before any writes.
-        sleep(Duration::from_millis(300)).await;
+
+        // Wait up to 500ms for the first status notification. If none arrives
+        // we still proceed: writes may work, and resolved_speed will fall back
+        // to a direct read if the channel is empty.
+        let _ = tokio::time::timeout(Duration::from_millis(500), rx.changed()).await;
 
         Ok(Self {
             device,
@@ -149,7 +150,6 @@ impl Fan {
             Ok(false)
         })
         .await;
-        // The scan stops when `events` is dropped on return, before connecting.
 
         match found {
             Ok(Ok(true)) => Ok(()),
@@ -268,10 +268,10 @@ impl Fan {
         let target = speed.min(100);
         for attempt in 0..4 {
             if attempt > 0 {
-                sleep(Duration::from_secs(2)).await;
+                sleep(Duration::from_secs(1)).await;
             }
             self.write(CHAR_MAIN, &cmd_set_speed(target)).await?;
-            if self.wait_for_speed(target, Duration::from_secs(2)).await? {
+            if self.wait_for_speed(target, Duration::from_secs(1)).await? {
                 return Ok(());
             }
         }
