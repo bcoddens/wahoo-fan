@@ -9,12 +9,6 @@ use std::time::Duration;
 use tokio::sync::watch;
 use tokio::time::sleep;
 
-/// Example Bluetooth address of the author's Headwind fan
-/// (discovered via `hcitool lescan`, name: "HEADWIND 890A"). Kept here for
-/// reference only — every fan has its own address, pass yours via `--address`.
-/// BLE peripherals commonly use a rotating random address, so yours may differ.
-pub const FAN_ADDRESS: &str = "AA:BB:CC:DD:EE:FF";
-
 /// Wahoo proprietary GATT service containing the control/status characteristics.
 pub const SERVICE_UUID: &str = "a026ee01-0a7d-4ab3-97fa-f1500f9feb8b";
 /// The actual control/status characteristic (service a026ee0c), per
