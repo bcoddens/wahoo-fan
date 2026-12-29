@@ -146,9 +146,11 @@ echo "$XDG_RUNTIME_DIR"
 ```
 
 If it prints nothing, you get `XDG_RUNTIME_DIR is not set: pass --socket`.
-The daemon requires a socket directory with permissions restricted to its owner;
-custom socket paths in shared directories are rejected. Create a private directory
-and start the daemon with a socket in it:
+In that case, choose a socket path yourself. The daemon only accepts a directory
+that nobody else can access (mode `700`). Don't put the socket directly in your
+home directory: many distributions let other users or your group read it, and
+the daemon then refuses to start. Create a private directory instead and start
+the daemon with a socket in it:
 
 ```sh
 install -d -m 700 "$HOME/.local/run/wahoo-fan"
