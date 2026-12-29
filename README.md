@@ -146,12 +146,19 @@ echo "$XDG_RUNTIME_DIR"
 ```
 
 If it prints nothing, you get `XDG_RUNTIME_DIR is not set: pass --socket`.
-Give both sides the same path, in a directory only you can write to:
+The daemon requires a socket directory with permissions restricted to its owner;
+custom socket paths in shared directories are rejected. Create a private directory
+and give both sides the same path:
 
 ```sh
-wahoo-fan daemon --socket "$HOME/.wahoo-fan.sock"
-wahoo-fan send --socket "$HOME/.wahoo-fan.sock" on
+install -d -m 700 "$HOME/.local/run/wahoo-fan"
+wahoo-fan daemon --socket "$HOME/.local/run/wahoo-fan/fan.sock"
+wahoo-fan send --socket "$HOME/.local/run/wahoo-fan/fan.sock" on
 ```
+
+The daemon serves one client at a time. It disconnects a client that sends no
+command for 30 seconds, stays connected for more than 2 minutes, does not read
+its replies, or sends a line longer than 64 bytes.
 
 ## Troubleshooting
 
