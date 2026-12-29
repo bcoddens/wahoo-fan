@@ -148,11 +148,16 @@ echo "$XDG_RUNTIME_DIR"
 If it prints nothing, you get `XDG_RUNTIME_DIR is not set: pass --socket`.
 The daemon requires a socket directory with permissions restricted to its owner;
 custom socket paths in shared directories are rejected. Create a private directory
-and give both sides the same path:
+and start the daemon with a socket in it:
 
 ```sh
 install -d -m 700 "$HOME/.local/run/wahoo-fan"
 wahoo-fan daemon --socket "$HOME/.local/run/wahoo-fan/fan.sock"
+```
+
+Then use the same path in another terminal:
+
+```sh
 wahoo-fan send --socket "$HOME/.local/run/wahoo-fan/fan.sock" on
 ```
 
@@ -169,6 +174,7 @@ its replies, or sends a line longer than 64 bytes.
 | Cannot find or connect to the fan         | The fan is powered, in range, and no other device is connected.|
 | `connect to daemon socket`                | The daemon is not running, or uses a different `--socket`.     |
 | `a daemon is already listening`           | Use `send`, or stop the running daemon with `send off`.        |
+| `socket directory ... must be`            | Use a private directory, see [The daemon socket](#the-daemon-socket). Do not change the permissions of `/tmp`. |
 
 ## Credits
 
