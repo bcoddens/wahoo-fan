@@ -35,9 +35,12 @@ async fn bind_socket(path: &Path) -> Result<UnixListener> {
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let parent_meta = std::fs::metadata(parent).context("inspect socket directory")?;
-    if !parent_meta.is_dir() || parent_meta.permissions().mode() & 0o077 != 0 {
+    if !parent_meta.is_dir() {
+        bail!("{} is not a directory", parent.display());
+    }
+    if parent_meta.permissions().mode() & 0o077 != 0 {
         bail!(
-            "socket directory {} must be a directory with no group or other permissions (use chmod 700)",
+            "socket directory {} is accessible to other users: choose a private directory (mode 700) with --socket",
             parent.display()
         );
     }

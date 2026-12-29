@@ -176,7 +176,7 @@ its replies, or sends a line longer than 64 bytes.
 | Cannot find or connect to the fan         | The fan is powered, in range, and no other device is connected.|
 | `connect to daemon socket`                | The daemon is not running, or uses a different `--socket`.     |
 | `a daemon is already listening`           | Use `send`, or stop the running daemon with `send off`.        |
-| `socket directory ... must be`            | Use a private directory, see [The daemon socket](#the-daemon-socket). Do not change the permissions of `/tmp`. |
+| `... is accessible to other users`        | Use a private directory, see [The daemon socket](#the-daemon-socket). Do not change the permissions of `/tmp`. |
 
 ## Credits
 
