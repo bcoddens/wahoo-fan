@@ -1,87 +1,174 @@
 # wahoo-fan
 
-CLI tool to control a Wahoo (Headwind) smart fan over Bluetooth Low Energy.
+Control a Wahoo KICKR Headwind fan from the Linux command line over Bluetooth
+Low Energy: switch it on and off and change its speed.
 
-Turn the fan on/off and step the speed up/down in 25% increments. `on` starts
-a stopped fan at 25%. Each invocation connects to the fan, runs one or more
-commands on that single connection, then disconnects so the fan stays free for
-other devices. Pass multiple commands to run them faster — only the first pays
-the ~10s GATT discovery cost.
+This is an unofficial project, not affiliated with or endorsed by Wahoo Fitness.
 
-For rapid successive commands (e.g. ramping through speeds), use **daemon
-mode**: it keeps the BLE connection open, so each command takes ~1s instead of
-~10-16s. The fan is tied to this box while the daemon runs — your phone app or
-Zwift won't be able to connect until the daemon exits.
+## Requirements
 
-The GATT command layout was reverse-engineered from the Wahoo Headwind fan;
-credit goes to [octopusx/bluewind](https://github.com/octopusx/bluewind) for
-the original protocol documentation.
+- Linux with BlueZ, with `bluetoothd` running
+- A Bluetooth adapter
+- Rust 1.99 or newer
+- A C compiler, `pkg-config` and the D-Bus development files to build
 
-## Prerequisites
+## Install
 
-- **bluez** with `bluetoothd` running (the `bluetoothd` feature of the `bluer`
-  crate talks to D-Bus)
-- Rust 1.99+ (edition 2024)
+### 1. System packages
 
-## Build
+Ubuntu and Debian:
 
 ```sh
-cargo build --release
+sudo apt-get update
+sudo apt-get install bluez build-essential pkg-config libdbus-1-dev git curl
+sudo systemctl enable --now bluetooth
 ```
 
-## Usage
-
-First find your fan's Bluetooth address (e.g. with `bluetoothctl` or
-`hcitool lescan`). The fan advertises as something like "HEADWIND XXXX".
-
-Set your address in a local `.env` file (copy `.env.example` to `.env` and
-fill in your address — `.env` is gitignored so it never gets committed):
+Gentoo:
 
 ```sh
-cp .env.example .env
-# edit .env, set WAHOO_FAN_ADDRESS=AA:BB:CC:DD:EE:FF
+sudo emerge net-wireless/bluez sys-apps/dbus virtual/pkgconfig dev-vcs/git
+sudo rc-update add bluetooth default && sudo rc-service bluetooth start  # OpenRC
+sudo systemctl enable --now bluetooth                                    # systemd
 ```
 
-Then run one or more commands:
+On other distributions, install the equivalent packages.
+
+### 2. Rust
+
+The Rust packaged by your distribution may be older than 1.99. Check with
+`cargo --version`. If it is missing or too old, install Rust with
+[rustup](https://rustup.rs):
 
 ```sh
-cargo run --release -- run on
-cargo run --release -- run off
-cargo run --release -- run speed-up
-cargo run --release -- run speed-down
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+. "$HOME/.cargo/env"
 ```
 
-Pass several commands to run them on a single connection — only the first one
-pays the ~10s Bluetooth GATT discovery cost:
+### 3. Build and install
 
 ```sh
-cargo run --release -- run on speed-up speed-up speed-down off
+git clone https://github.com/bcoddens/wahoo-fan.git
+cd wahoo-fan
+cargo install --locked --path .
 ```
 
-You can also override the address on the command line:
+This puts `wahoo-fan` in `~/.cargo/bin`. If your shell can't find it, add that
+directory to your `PATH`, for example in your shell profile:
 
 ```sh
-cargo run --release -- --address AA:BB:CC:DD:EE:FF run on speed-up
+export PATH="$HOME/.cargo/bin:$PATH"
 ```
 
-### Daemon mode (fast repeated commands)
+Check the installation with `wahoo-fan --version`.
 
-Start the daemon once — it connects to the fan and keeps the BLE link open:
+## Set up your fan
+
+1. Power the fan and disconnect other apps from it (phone, Zwift, bike
+   computer). It accepts one connection at a time.
+2. Find its address. It shows up with a name like `HEADWIND 1234`:
+
+   ```sh
+   bluetoothctl --timeout 15 scan on
+   ```
+
+3. Tell `wahoo-fan` the address, for example in your shell profile:
+
+   ```sh
+   export WAHOO_FAN_ADDRESS=AA:BB:CC:DD:EE:FF
+   ```
+
+   Alternatively, copy `.env.example` to `.env` and fill in the address. A
+   `.env` file is only found when you run the command from its directory or
+   below. You can also pass `--address` before the subcommand:
+
+   ```sh
+   wahoo-fan --address AA:BB:CC:DD:EE:FF run on
+   ```
+
+## Commands
+
+| Command      | Effect                                                    |
+| ------------ | --------------------------------------------------------- |
+| `on`         | Switch on. A stopped fan starts at 25%.                   |
+| `off`        | Switch off.                                               |
+| `speed-up`   | Go up 25%, to at most 100%.                               |
+| `speed-down` | Go down 25%. From 25% this stops the fan.                 |
+
+There are two ways to send them.
+
+## One-off: `run`
+
+`run` connects, executes the commands in order, and disconnects:
 
 ```sh
-cargo run --release -- daemon
+wahoo-fan run on
+wahoo-fan run speed-up speed-up
+wahoo-fan run off
 ```
 
-Then send commands to it from another terminal — each one takes ~1s:
+Connecting takes several seconds, so put several commands in one `run` rather
+than calling it repeatedly. If a command fails, the rest still run and the exit
+code is non-zero.
+
+## Repeated use: `daemon` and `send`
+
+The daemon keeps the connection open, so each command takes about a second.
+
+In one terminal:
 
 ```sh
-cargo run --release -- send speed-up
-cargo run --release -- send speed-up
-cargo run --release -- send off
+wahoo-fan daemon
 ```
 
-The daemon exits after `off` or `disconnect`, releasing the fan for other devices.
+Wait for `daemon: connected to fan`, then in another terminal:
+
+```sh
+wahoo-fan send on
+wahoo-fan send speed-up
+wahoo-fan send off
+```
+
+- `send off` switches the fan off and stops the daemon.
+- While the daemon runs, no other device can connect to the fan.
+- `send` stops at the first failed command and exits non-zero.
+- `send` does not need the fan's address.
+
+### The daemon socket
+
+`daemon` and `send` talk through a UNIX socket. By default it is
+`$XDG_RUNTIME_DIR/wahoo-fan.sock`, and you don't need to configure anything.
+Desktop and login sessions usually set `XDG_RUNTIME_DIR`; some SSH sessions,
+cron jobs and minimal systems do not. Check with:
+
+```sh
+echo "$XDG_RUNTIME_DIR"
+```
+
+If it prints nothing, you get `XDG_RUNTIME_DIR is not set: pass --socket`.
+Give both sides the same path, in a directory only you can write to:
+
+```sh
+wahoo-fan daemon --socket "$HOME/.wahoo-fan.sock"
+wahoo-fan send --socket "$HOME/.wahoo-fan.sock" on
+```
+
+## Troubleshooting
+
+| Message                                   | What to check                                                  |
+| ----------------------------------------- | -------------------------------------------------------------- |
+| `org.bluez was not provided`              | `bluetoothd` is not running. Start your Bluetooth service.     |
+| `no Bluetooth address provided`           | Set `WAHOO_FAN_ADDRESS` or pass `--address`.                   |
+| Cannot find or connect to the fan         | The fan is powered, in range, and no other device is connected.|
+| `connect to daemon socket`                | The daemon is not running, or uses a different `--socket`.     |
+| `a daemon is already listening`           | Use `send`, or stop the running daemon with `send off`.        |
+
+## Credits
+
+The command bytes come from
+[octopusx/bluewind](https://github.com/octopusx/bluewind), an earlier
+open-source reverse engineering of the Headwind.
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).

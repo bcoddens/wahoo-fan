@@ -3,6 +3,12 @@ name = "wahoo-fan"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
+description = "Control a Wahoo KICKR Headwind fan over Bluetooth LE from Linux"
+license = "MIT"
+repository = "https://github.com/bcoddens/wahoo-fan"
+readme = "README.md"
+keywords = ["wahoo", "headwind", "bluetooth", "ble", "cycling"]
+categories = ["command-line-utilities", "hardware-support"]
 
 [dependencies]
 bluer = { version = "0.17", features = ["bluetoothd"] }
