@@ -13,7 +13,7 @@ yourself before relying on it.
 
 - Linux with BlueZ, with `bluetoothd` running
 - A Bluetooth adapter
-- Rust 1.85 or newer
+- Rust 1.99 or newer
 - A C compiler, `pkg-config` and the D-Bus development files to build
 
 ## Install
