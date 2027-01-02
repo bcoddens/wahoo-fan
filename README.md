@@ -5,6 +5,10 @@ Low Energy: switch it on and off and change its speed.
 
 This is an unofficial project, not affiliated with or endorsed by Wahoo Fitness.
 
+This project is vibe coded: most of the code was written by an AI coding agent,
+with me directing it and testing the result against my own fan. Review it
+yourself before relying on it.
+
 ## Requirements
 
 - Linux with BlueZ, with `bluetoothd` running
